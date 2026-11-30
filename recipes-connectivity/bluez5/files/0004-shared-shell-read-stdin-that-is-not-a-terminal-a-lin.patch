@@ -1,0 +1,90 @@
+From 10ce9de15303ddd72c2b683e20a78d26dd59f664 Mon Sep 17 00:00:00 2001
+From: Matheus Rodrigues <matheus.rodrigues@toradex.com>
+Date: Tue, 15 Dec 2026 15:08:51 -0300
+Subject: [PATCH 4/6] shared/shell: read stdin that is not a terminal a line at
+ a time
+
+With input that is not a terminal, libedit's callback mode starts every
+read from an empty line, so piped commands reach the line handler empty
+and nothing runs. Read such input with getline(), whichever readline
+library is used, and hand each line to the line handler at once, as
+readline does.
+
+The stream is unbuffered, as lines left in a stdio buffer never wake up
+poll(), and the shell quits at the end of the input: a regular file or
+/dev/null never hangs up.
+
+Upstream-Status: Pending
+Signed-off-by: Matheus Rodrigues <matheus.rodrigues@toradex.com>
+---
+ src/shared/shell.c | 30 ++++++++++++++++++++++++++++--
+ 1 file changed, 28 insertions(+), 2 deletions(-)
+
+diff --git a/src/shared/shell.c b/src/shared/shell.c
+index 3902980..7397f8b 100644
+--- a/src/shared/shell.c
++++ b/src/shared/shell.c
+@@ -290,6 +290,8 @@ static int bt_shell_queue_exec(char *line)
+ 	return bt_shell_exec(line);
+ }
+ 
++static void rl_handler(char *input);
++
+ static bool bt_shell_input_line(struct input *input)
+ {
+ 	int fd;
+@@ -304,7 +306,10 @@ static bool bt_shell_input_line(struct input *input)
+ 		return false;
+ 	}
+ 
+-	if (fd == STDIN_FILENO) {
++	/* Line editing is for a terminal: read other input a line at a time,
++	 * whichever readline library is used.
++	 */
++	if (fd == STDIN_FILENO && isatty(fd)) {
+ 		rl_callback_read_char();
+ 		return true;
+ 	}
+@@ -315,10 +320,24 @@ static bool bt_shell_input_line(struct input *input)
+ 			printf("fdopen: %s (%d)\n", strerror(errno), errno);
+ 			return false;
+ 		}
++
++		/* Lines left in a stdio buffer would never wake up poll(). */
++		setvbuf(input->f, NULL, _IONBF, 0);
+ 	}
+ 
+ 	nread = getline(&line, &len, input->f);
+-	if (nread > 0) {
++	if (nread > 0 && fd == STDIN_FILENO) {
++		if (line[nread - 1] == '\n')
++			line[nread - 1] = '\0';
++
++		/* As readline does: show the line and run it at once. */
++		if (*line)
++			bt_shell_printf("%s\n", line);
++
++		rl_handler(line);
++
++		return true;
++	} else if (nread > 0) {
+ 		int err;
+ 
+ 		if (line[nread - 1] == '\n')
+@@ -327,6 +346,13 @@ static bool bt_shell_input_line(struct input *input)
+ 		err = bt_shell_queue_exec(line);
+ 		if (err < 0)
+ 			printf("%s: %s (%d)\n", line, strerror(-err), -err);
++	} else if (fd == STDIN_FILENO) {
++		/* A regular file or /dev/null never hangs up: quit at its end,
++		 * leaving fd 0 open until the input is destroyed.
++		 */
++		free(line);
++		mainloop_quit();
++		return false;
+ 	} else if (input->f) {
+ 		fclose(input->f);
+ 		input->f = NULL;
+-- 
+2.43.0
+
