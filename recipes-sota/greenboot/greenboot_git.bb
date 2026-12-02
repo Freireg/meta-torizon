@@ -23,8 +23,6 @@ SRC_URI = "\
 SRCREV = "0777806c88ed4f806484bc9d36d198a667576b6f"
 PV = "0.15.9+git${SRCPV}"
 
-RDEPENDS:${PN} = "bash"
-
 FILES:${PN} += "${systemd_system_unitdir}/greenboot-task-runner.service.d"
 
 inherit systemd
