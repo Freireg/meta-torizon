@@ -15,7 +15,8 @@ do_install_basefilesissue () {
 }
 
 # Shipped here rather than by readline, which may not be in the image:
-# bash reads /etc/inputrc too (Home/End/Delete key bindings)
+# programs using readline or libedit read /etc/inputrc (Home/End/Delete key
+# bindings). zsh does not: /etc/zshrc sets the same bindings.
 SRC_URI:append = " file://inputrc"
 do_install:append () {
 	install -m 0644 ${UNPACKDIR}/inputrc ${D}${sysconfdir}/inputrc
