@@ -21,7 +21,6 @@ RDEPENDS:${PN}:append = " systemd-conf"
 
 # /var is expected to be rw, so drop volatile-binds service files
 RDEPENDS:${PN}:remove = "volatile-binds"
-RDEPENDS:${PN} += "bash"
 
 DEF_FALLBACK_NTP_SERVERS = "time.cloudflare.com time1.google.com time2.google.com time3.google.com time4.google.com"
 
