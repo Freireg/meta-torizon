@@ -21,3 +21,10 @@ do_install:append () {
 	install -m 0644 ${UNPACKDIR}/inputrc ${D}${sysconfdir}/inputrc
 }
 CONFFILES:${PN} += "${sysconfdir}/inputrc"
+
+# Login shells are zsh, which does not read ~/.bashrc, and /etc/profile
+# already sets the umask, so do not give new users a .bashrc. ~/.profile
+# only sources ~/.bashrc if it exists.
+do_install:append () {
+	rm -f ${D}${sysconfdir}/skel/.bashrc
+}
