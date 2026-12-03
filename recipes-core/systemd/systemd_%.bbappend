@@ -32,6 +32,11 @@ EXTRA_OEMESON += ' \
 	-Dntp-servers="${DEF_FALLBACK_NTP_SERVERS}" \
 '
 
+# nss-systemd answers for root before nss-altfiles (/usr/lib/passwd), so its
+# built-in root entry decides root's shell (e.g. after "sudo -i"). Make it zsh,
+# the login shell of Torizon OS (bash is GPL-3.0-or-later).
+EXTRA_OEMESON += "-Ddefault-user-shell=/bin/zsh"
+
 PACKAGE_WRITE_DEPS:append = " ${@bb.utils.contains('DISTRO_FEATURES','systemd','systemd-systemctl-native','',d)}"
 pkg_postinst:${PN}:append () {
 	if ${@bb.utils.contains('DISTRO_FEATURES','systemd','true','false',d)}; then
